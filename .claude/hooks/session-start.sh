@@ -1,14 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-# Reinstalls the claude-mem plugin and the find-skills skill on every cloud
-# session start. Both live under $HOME/.claude/, which is local to the
-# session's container and does not persist across container reclamation,
-# so they need to be reinstalled each time a fresh container comes up.
+# Reinstalls the claude-mem plugin, the find-skills skill, and the
+# agent-reach tool+skill on every cloud session start. All three live under
+# $HOME (.claude/ or .agent-reach/.local/), which is local to the session's
+# container and does not persist across container reclamation, so they need
+# to be reinstalled each time a fresh container comes up.
 #
-# This hook installs into $HOME/.claude/, not the repo, so its "already
-# installed" check is a presence check against that location rather than a
-# hash of a repo manifest (there's no project file that drives these installs).
+# This hook installs into $HOME, not the repo, so its "already installed"
+# checks are presence checks against that location rather than a hash of a
+# repo manifest (there's no project file that drives these installs).
 
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   exit 0
@@ -19,6 +20,8 @@ CLAUDE_MEM_PLUGIN="claude-mem@thedotmack"
 
 FIND_SKILLS_REPO="https://github.com/vercel-labs/skills.git"
 FIND_SKILLS_DIR="$HOME/.claude/skills/find-skills"
+
+AGENT_REACH_RELEASE_ZIP="https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip"
 
 # --- claude-mem plugin ---
 if ! claude plugin list 2>/dev/null | grep -qF "$CLAUDE_MEM_PLUGIN"; then
@@ -40,4 +43,22 @@ if [ ! -f "$FIND_SKILLS_DIR/SKILL.md" ]; then
   fi
   rm -rf "$tmp_dir"
   trap - RETURN
+fi
+
+# --- agent-reach tool + skill ---
+# agent-reach is a read-only CLI (search/read, no posting/login-on-your-behalf
+# actions) installed via `uv tool install` from its GitHub release zip, per
+# https://raw.githubusercontent.com/Panniantong/Agent-Reach/main/docs/install.md.
+if ! command -v agent-reach >/dev/null 2>&1; then
+  if ! command -v uv >/dev/null 2>&1; then
+    curl -LsSf https://astral.sh/uv/install.sh | sh || true
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
+  if command -v uv >/dev/null 2>&1; then
+    uv tool install "$AGENT_REACH_RELEASE_ZIP" || true
+    export PATH="$HOME/.local/bin:$PATH"
+    if command -v agent-reach >/dev/null 2>&1; then
+      agent-reach setup || true
+    fi
+  fi
 fi
