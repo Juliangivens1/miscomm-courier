@@ -1,11 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
-# Reinstalls the claude-mem plugin, the find-skills skill, and the
-# agent-reach tool+skill on every cloud session start. All three live under
-# $HOME (.claude/ or .agent-reach/.local/), which is local to the session's
-# container and does not persist across container reclamation, so they need
-# to be reinstalled each time a fresh container comes up.
+# Reinstalls the claude-mem plugin, the find-skills skill, the agent-reach
+# tool+skill, and the day-trader-skill plugin on every cloud session start.
+# All four live under $HOME (.claude/ or .agent-reach/.local/), which is
+# local to the session's container and does not persist across container
+# reclamation, so they need to be reinstalled each time a fresh container
+# comes up.
 #
 # This hook installs into $HOME, not the repo, so its "already installed"
 # checks are presence checks against that location rather than a hash of a
@@ -22,6 +23,9 @@ FIND_SKILLS_REPO="https://github.com/vercel-labs/skills.git"
 FIND_SKILLS_DIR="$HOME/.claude/skills/find-skills"
 
 AGENT_REACH_RELEASE_ZIP="https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip"
+
+DAY_TRADER_MARKETPLACE="Jakeschincariol/day-trader-skill"
+DAY_TRADER_PLUGIN="day-trader-skill@day-trader-skill"
 
 # --- claude-mem plugin ---
 if ! claude plugin list 2>/dev/null | grep -qF "$CLAUDE_MEM_PLUGIN"; then
@@ -61,4 +65,14 @@ if ! command -v agent-reach >/dev/null 2>&1; then
       agent-reach setup || true
     fi
   fi
+fi
+
+# --- day-trader-skill plugin ---
+# Plain Python skills reading free public market data; the one skill that can
+# reach a broker (trader-broker) requires a separately connected brokerage
+# MCP server (not installed here) plus explicit per-order user approval, so
+# installing this plugin alone grants no trading capability.
+if ! claude plugin list 2>/dev/null | grep -qF "$DAY_TRADER_PLUGIN"; then
+  claude plugin marketplace add "$DAY_TRADER_MARKETPLACE" || true
+  claude plugin install "$DAY_TRADER_PLUGIN" || true
 fi
