@@ -2,11 +2,12 @@
 set -euo pipefail
 
 # Reinstalls the claude-mem plugin, the find-skills skill, the agent-reach
-# tool+skill, and the day-trader-skill plugin on every cloud session start.
-# All four live under $HOME (.claude/ or .agent-reach/.local/), which is
-# local to the session's container and does not persist across container
-# reclamation, so they need to be reinstalled each time a fresh container
-# comes up.
+# tool+skill, the day-trader-skill plugin, and the robinhood-trading MCP
+# server registration on every cloud session start. All five live under
+# $HOME (.claude/ or .agent-reach/.local/, or the local project MCP config),
+# which is local to the session's container and does not persist across
+# container reclamation, so they need to be reinstalled each time a fresh
+# container comes up.
 #
 # This hook installs into $HOME, not the repo, so its "already installed"
 # checks are presence checks against that location rather than a hash of a
@@ -26,6 +27,9 @@ AGENT_REACH_RELEASE_ZIP="https://github.com/Panniantong/Agent-Reach/releases/lat
 
 DAY_TRADER_MARKETPLACE="Jakeschincariol/day-trader-skill"
 DAY_TRADER_PLUGIN="day-trader-skill@day-trader-skill"
+
+ROBINHOOD_MCP_NAME="robinhood-trading"
+ROBINHOOD_MCP_URL="https://agent.robinhood.com/mcp/trading"
 
 # --- claude-mem plugin ---
 if ! claude plugin list 2>/dev/null | grep -qF "$CLAUDE_MEM_PLUGIN"; then
@@ -75,4 +79,14 @@ fi
 if ! claude plugin list 2>/dev/null | grep -qF "$DAY_TRADER_PLUGIN"; then
   claude plugin marketplace add "$DAY_TRADER_MARKETPLACE" || true
   claude plugin install "$DAY_TRADER_PLUGIN" || true
+fi
+
+# --- robinhood-trading MCP server registration ---
+# This only re-registers the server; it does not grant trading capability.
+# This sandbox's network policy currently refuses the outbound connection
+# (ERR_PROXY_TUNNEL, 403) regardless of how many times it's added, so this
+# keeps the config present for when the policy allows the host, rather than
+# fixing connectivity on its own.
+if ! claude mcp get "$ROBINHOOD_MCP_NAME" >/dev/null 2>&1; then
+  claude mcp add "$ROBINHOOD_MCP_NAME" --transport http "$ROBINHOOD_MCP_URL" || true
 fi
