@@ -2,12 +2,12 @@
 set -euo pipefail
 
 # Reinstalls the claude-mem plugin, the find-skills skill, the agent-reach
-# tool+skill, the day-trader-skill plugin, and the robinhood-trading MCP
-# server registration on every cloud session start. All five live under
-# $HOME (.claude/ or .agent-reach/.local/, or the local project MCP config),
-# which is local to the session's container and does not persist across
-# container reclamation, so they need to be reinstalled each time a fresh
-# container comes up.
+# tool+skill, the day-trader-skill plugin, the robinhood-trading MCP server
+# registration, and the playwright MCP server on every cloud session start.
+# All six live under $HOME (.claude/, .agent-reach/.local/, the global npm
+# prefix, or the local project MCP config), which is local to the session's
+# container and does not persist across container reclamation, so they need
+# to be reinstalled each time a fresh container comes up.
 #
 # This hook installs into $HOME, not the repo, so its "already installed"
 # checks are presence checks against that location rather than a hash of a
@@ -30,6 +30,9 @@ DAY_TRADER_PLUGIN="day-trader-skill@day-trader-skill"
 
 ROBINHOOD_MCP_NAME="robinhood-trading"
 ROBINHOOD_MCP_URL="https://agent.robinhood.com/mcp/trading"
+
+PLAYWRIGHT_MCP_NAME="playwright"
+PLAYWRIGHT_NPM_PACKAGE="@executeautomation/playwright-mcp-server"
 
 # --- claude-mem plugin ---
 if ! claude plugin list 2>/dev/null | grep -qF "$CLAUDE_MEM_PLUGIN"; then
@@ -89,4 +92,19 @@ fi
 # fixing connectivity on its own.
 if ! claude mcp get "$ROBINHOOD_MCP_NAME" >/dev/null 2>&1; then
   claude mcp add "$ROBINHOOD_MCP_NAME" --transport http "$ROBINHOOD_MCP_URL" || true
+fi
+
+# --- playwright MCP server ---
+# `npx @executeautomation/playwright-mcp-server` is unreliable as a launch
+# command in this sandbox (it fails silently even once cached), while the
+# globally-installed binary works correctly, so this installs the package
+# globally with npm and registers the server against that binary instead of
+# going through npx at launch time.
+if ! claude mcp get "$PLAYWRIGHT_MCP_NAME" >/dev/null 2>&1; then
+  if ! command -v playwright-mcp-server >/dev/null 2>&1; then
+    npm install -g "$PLAYWRIGHT_NPM_PACKAGE" || true
+  fi
+  if command -v playwright-mcp-server >/dev/null 2>&1; then
+    claude mcp add --transport stdio "$PLAYWRIGHT_MCP_NAME" playwright-mcp-server || true
+  fi
 fi
