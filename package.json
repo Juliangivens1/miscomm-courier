@@ -1,0 +1,22 @@
+{
+  "name": "miscomm-courier",
+  "version": "1.0.0",
+  "description": "Website for Miscomm Logistics (Columbus, Ohio). Open `index.html` in a browser, or serve the repo root, to view the site.",
+  "main": "index.js",
+  "scripts": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Juliangivens1/miscomm-courier.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Juliangivens1/miscomm-courier/issues"
+  },
+  "homepage": "https://github.com/Juliangivens1/miscomm-courier#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11"
+  }
+}
