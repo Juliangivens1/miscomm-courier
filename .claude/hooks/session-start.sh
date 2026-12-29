@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Reinstalls the claude-mem plugin, the find-skills skill, the agent-reach
 # tool+skill, the day-trader-skill plugin, the robinhood-trading MCP server
-# registration, and the playwright MCP server on every cloud session start.
-# All six live under $HOME (.claude/, .agent-reach/.local/, the global npm
+# registration, the playwright MCP server, and the watch skill (plus yt-dlp)
+# on every cloud session start. They all live under $HOME (.claude/, .agent-reach/.local/, the global npm
 # prefix, or the local project MCP config), which is local to the session's
 # container and does not persist across container reclamation, so they need
 # to be reinstalled each time a fresh container comes up.
@@ -33,6 +33,11 @@ ROBINHOOD_MCP_URL="https://agent.robinhood.com/mcp/trading"
 
 PLAYWRIGHT_MCP_NAME="playwright"
 PLAYWRIGHT_NPM_PACKAGE="@executeautomation/playwright-mcp-server"
+
+WATCH_REPO="https://github.com/bradautomates/claude-video.git"
+# Pinned to the reviewed commit (v0.3.2); re-review before bumping.
+WATCH_COMMIT="03ceb42f7fa2c4439aca01752118044baabffb8f"
+WATCH_DIR="$HOME/.claude/skills/watch"
 
 # --- claude-mem plugin ---
 if ! claude plugin list 2>/dev/null | grep -qF "$CLAUDE_MEM_PLUGIN"; then
@@ -107,4 +112,21 @@ if ! claude mcp get "$PLAYWRIGHT_MCP_NAME" >/dev/null 2>&1; then
   if command -v playwright-mcp-server >/dev/null 2>&1; then
     claude mcp add --transport stdio "$PLAYWRIGHT_MCP_NAME" playwright-mcp-server || true
   fi
+fi
+
+# --- watch skill + yt-dlp ---
+# Only the skill folder is copied, not the repo's own SessionStart hook. The
+# temp checkout is left for container reclamation to clean up.
+if [ ! -f "$WATCH_DIR/SKILL.md" ]; then
+  watch_tmp="$(mktemp -d)"
+  if git -C "$watch_tmp" init -q &&
+    git -C "$watch_tmp" fetch -q --depth 1 "$WATCH_REPO" "$WATCH_COMMIT" &&
+    git -C "$watch_tmp" checkout -q FETCH_HEAD; then
+    mkdir -p "$WATCH_DIR"
+    cp -r "$watch_tmp/skills/watch/." "$WATCH_DIR/" || true
+  fi
+fi
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v yt-dlp >/dev/null 2>&1 && command -v uv >/dev/null 2>&1; then
+  uv tool install yt-dlp || true
 fi
