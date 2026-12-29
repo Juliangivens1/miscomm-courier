@@ -1,3 +1,9 @@
 # simple-workflow plugin artifacts (local-only; delete entries to share via git)
 .simple-workflow/
 .simple-workflow
+
+# anchor-memory plugin: auto-saved session state (local-only)
+.anchor/session-state.md
+
+# graphify output (rebuild with /graphify .)
+graphify-out/
