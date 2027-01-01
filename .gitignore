@@ -12,3 +12,6 @@ node_modules/
 
 # anchor-memory plugin session-state autosave (local-only)
 .anchor/
+
+# graphify output (rebuild with /graphify .)
+graphify-out/

@@ -2,12 +2,13 @@
 set -euo pipefail
 
 # Reinstalls the claude-mem plugin, the find-skills skill, the agent-reach
-# tool+skill, the day-trader-skill plugin, the robinhood-trading MCP server
-# registration, the playwright MCP server, and the watch skill (plus yt-dlp)
-# on every cloud session start. They all live under $HOME (.claude/, .agent-reach/.local/, the global npm
-# prefix, or the local project MCP config), which is local to the session's
-# container and does not persist across container reclamation, so they need
-# to be reinstalled each time a fresh container comes up.
+# tool+skill, the graphify tool+skill, the day-trader-skill plugin, the
+# robinhood-trading MCP server registration, the playwright MCP server, and the
+# watch skill (plus yt-dlp) on every cloud session start. All live under $HOME
+# (.claude/, .agent-reach/.local/, the global npm prefix, or the local project
+# MCP config), which is local to the session's container and does not persist
+# across container reclamation, so they need to be reinstalled each time a
+# fresh container comes up.
 #
 # This hook installs into $HOME, not the repo, so its "already installed"
 # checks are presence checks against that location rather than a hash of a
@@ -24,6 +25,9 @@ FIND_SKILLS_REPO="https://github.com/vercel-labs/skills.git"
 FIND_SKILLS_DIR="$HOME/.claude/skills/find-skills"
 
 AGENT_REACH_RELEASE_ZIP="https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip"
+
+# Pinned to a reviewed commit; bump deliberately.
+GRAPHIFY_SOURCE="git+https://github.com/Graphify-Labs/graphify.git@1ecd1cd3829bd02332ef0f11e3ea66ded9602560"
 
 DAY_TRADER_MARKETPLACE="Jakeschincariol/day-trader-skill"
 DAY_TRADER_PLUGIN="day-trader-skill@day-trader-skill"
@@ -77,6 +81,16 @@ if ! command -v agent-reach >/dev/null 2>&1; then
       agent-reach setup || true
     fi
   fi
+fi
+
+# --- graphify tool + skill ---
+# uv is installed by the agent-reach step above.
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v graphify >/dev/null 2>&1 && command -v uv >/dev/null 2>&1; then
+  uv tool install "$GRAPHIFY_SOURCE" || true
+fi
+if command -v graphify >/dev/null 2>&1 && [ ! -f "$HOME/.claude/skills/graphify/SKILL.md" ]; then
+  graphify install || true
 fi
 
 # --- day-trader-skill plugin ---
